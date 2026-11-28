@@ -61,18 +61,18 @@
 	const now = Date.now();
 	const isExpired = (t: ApiTokenSummary) => t.expires_at != null && Date.parse(t.expires_at) < now;
 	const active = $derived(tokens.filter((t) => !t.revoked_at));
+	const activeCount = $derived(active.filter((t) => !isExpired(t)).length);
 	const revoked = $derived(tokens.filter((t) => t.revoked_at));
 	const visible = $derived(showRevoked ? tokens : active);
 	const origin = typeof window === 'undefined' ? '' : window.location.origin;
 
 	const report = useSectionStatus('tokens');
 	$effect(() => {
-		if (loading || error) return;
-		const n = active.filter((t) => !isExpired(t)).length;
-		report(n ? { tone: 'neutral', label: `${n} active` } : null);
+		report(!loading && !error && activeCount ? { tone: 'neutral', label: `${activeCount} active` } : null);
 	});
 
 	async function load() {
+		loading = true;
 		error = '';
 		try {
 			tokens = await listApiTokens();
@@ -155,8 +155,10 @@
 
 <SettingsBlock title="Tokens">
 	{#snippet description()}
-		<span class="tabular-nums">{active.length}</span> active{#if revoked.length}
-			· <span class="tabular-nums">{revoked.length}</span> revoked{/if}
+		{#if !loading && !error}
+			<span class="tabular-nums">{activeCount}</span> active{#if revoked.length}
+				· <span class="tabular-nums">{revoked.length}</span> revoked{/if}
+		{/if}
 	{/snippet}
 	{#snippet actions()}
 		{#if revoked.length}
