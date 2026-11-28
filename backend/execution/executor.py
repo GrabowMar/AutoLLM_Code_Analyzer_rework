@@ -201,7 +201,7 @@ class Executor:
         self.stop_when_idle = stop_when_idle
         self.tick_seconds = float(tick_seconds or settings.EXECUTOR_TICK_SECONDS)
         self._redis = redis_client
-        self._docker_factory = docker_factory
+        self._docker_factory = None if settings.EXECUTOR_SOCKET_FREE else docker_factory
         self.exit_code = 0
         self.stop_reason = ""
         self.lock_conn = None
@@ -485,7 +485,8 @@ class Executor:
             self._last["purge"] = now
             self._purge()
         if (
-            now - self._last.get("sample_cache_gc", now) >= SAMPLE_CACHE_GC_EVERY_S
+            self._docker_factory is not None
+            and now - self._last.get("sample_cache_gc", now) >= SAMPLE_CACHE_GC_EVERY_S
             and self.pools["eval"].idle()
             and self.pools["sandbox"].idle()
             and self.pools["schedule"].free()

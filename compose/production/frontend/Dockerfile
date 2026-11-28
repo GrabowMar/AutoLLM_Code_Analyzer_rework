@@ -16,6 +16,7 @@ RUN npm ci
 
 COPY ./frontend ./
 COPY --from=jupyterlite /lite/frontend/static/jupyterlite ./static/jupyterlite
+ARG VITE_CSRF_COOKIE_NAME
 RUN npm run build
 
 # ---

@@ -1,0 +1,93 @@
+# Production settings behind an existing HTTPS gateway, for single-shot studies.
+x-backend: &backend
+  image: ${COMPOSE_PROJECT_NAME}-backend
+  pull_policy: never
+  environment:
+    DJANGO_SETTINGS_MODULE: config.settings.production
+    DJANGO_DOMAIN: ${DJANGO_DOMAIN:?Set the public hostname}
+    FRONTEND_PUBLIC_ORIGIN: https://${DJANGO_DOMAIN}
+    DJANGO_CSRF_COOKIE_NAME: __Host-csrftoken
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set a unique secret}
+    DJANGO_ACCOUNT_ALLOW_REGISTRATION: "False"
+    EXECUTOR_SOCKET_FREE: "1"
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: analyzer
+    POSTGRES_USER: analyzer
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a random hexadecimal password}
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [default, data]
+  volumes: [media:/app/backend/media]
+  restart: unless-stopped
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: analyzer
+      POSTGRES_DB: analyzer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks: [data]
+    volumes: [db:/var/lib/postgresql]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "analyzer", "-d", "analyzer"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:8-alpine
+    networks: [data]
+    volumes: [cache:/data]
+    restart: unless-stopped
+  migrate:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: compose/production/django/Dockerfile
+    command: python manage.py migrate --noinput
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+  django:
+    <<: *backend
+    command: /start
+  executor:
+    <<: *backend
+    command: python manage.py run_executor --no-proxy
+  celeryworker:
+    <<: *backend
+    command: celery -A config.celery_app worker -l INFO --concurrency=1
+  frontend:
+    build:
+      context: .
+      dockerfile: compose/production/frontend/Dockerfile
+      args:
+        VITE_CSRF_COOKIE_NAME: __Host-csrftoken
+    environment:
+      ORIGIN: https://${DJANGO_DOMAIN}
+      API_TARGET: http://proxy:8080
+    user: node
+    restart: unless-stopped
+  proxy:
+    image: nginx:stable-alpine
+    environment:
+      DJANGO_DOMAIN: ${DJANGO_DOMAIN}
+      NGINX_ENVSUBST_FILTER: ^DJANGO_DOMAIN$
+    volumes:
+      - ./compose/vm/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - media:/data/media:ro
+    ports: ["${VM_BIND_ADDRESS:-127.0.0.1}:${VM_PORT:-8080}:8080"]
+    depends_on: [django, frontend]
+    restart: unless-stopped
+volumes:
+  db: {}
+  cache: {}
+  media: {}
+networks:
+  data:
+    internal: true

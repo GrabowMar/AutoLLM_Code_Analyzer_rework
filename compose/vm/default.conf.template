@@ -1,0 +1,81 @@
+# Resolve service addresses again when Compose replaces a container.
+resolver 127.0.0.11 valid=10s ipv6=off;
+upstream backend_app {
+    zone backend_app 64k;
+    server django:5000 resolve;
+}
+upstream frontend_app {
+    zone frontend_app 64k;
+    server frontend:3000 resolve;
+}
+server { listen 8080 default_server; server_name _; return 404; }
+server {
+    listen 8080;
+    server_name ${DJANGO_DOMAIN};
+    absolute_redirect off;
+    server_tokens off;
+    client_max_body_size 32m;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $http_x_forwarded_for;
+    proxy_set_header Connection "";
+    location = /_session_check {
+        internal;
+        proxy_pass http://backend_app/api/users/me/;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location = /_staff_check {
+        internal;
+        proxy_pass http://backend_app/api/execution/settings/;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location ~ ^/(?:_allauth/[^/]+/v1/auth/signup|auth/signup|api/users/bootstrap-admin)/?$ { return 403; }
+    location = /api/users/bootstrap-status/ { proxy_pass http://backend_app; }
+    location ~ ^/(?:_allauth/browser/|static/) { proxy_pass http://backend_app; }
+    location ~ ^/api/(?:reports|credentials|users/me)(?:/|$) { auth_request /_session_check; proxy_pass http://backend_app; }
+    location ~ ^/users/(?:settings|[0-9]+)/?$ {
+        auth_request /_session_check;
+        error_page 401 403 = @signin;
+        proxy_pass http://frontend_app;
+    }
+    location ~ ^/api/coauthors/(?:context|members|invites|members/[0-9]+/activity)/$ {
+        limit_except GET { deny all; }
+        auth_request /_session_check; proxy_pass http://backend_app;
+    }
+    location ~ ^/api/(?:tokens|integrations/(?:providers|github|webhooks)|inference/endpoints)(?:/|$) {
+        auth_request /_session_check; proxy_pass http://backend_app;
+    }
+    location ~ ^/api/(?:integrations/mcp/config|users/[0-9]+|models/(?:import|detail/[^/]+/refresh))/$ {
+        auth_request /_session_check; proxy_pass http://backend_app;
+    }
+    location = /api/models/sync/ { auth_request /_session_check; proxy_pass http://backend_app; }
+    location ~ ^/api/generation/studies/(?:|adhoc/|dry-run/|[0-9a-f-]+/(?:|resolve/|freeze-plan/|launch/|pause/|resume/|cancel/))$ { auth_request /_session_check; proxy_pass http://backend_app; }
+    location ~ ^/api/generation/(?:prompts/(?:render|diff)|budget/estimate|slots/(?:parents/draw|sets|targets/[0-9a-f-]+/match))/?$ { auth_request /_session_check; proxy_pass http://backend_app; }
+    location ~ ^/api/execution/(?:capacity|queue)/$ { limit_except GET { deny all; } auth_request /_session_check; proxy_pass http://backend_app; }
+    location ~ ^/api/(?:statistics|models|rankings|docs|analysis/runs|generation/(?:library|prompts|slots|harnesses|config|runs|tasks|stacks|studies|models|budget))(?:/|$) {
+        limit_except GET { deny all; }
+        auth_request /_session_check; proxy_pass http://backend_app;
+    }
+    location ~ ^/admin/(?:$|users/(?:$|user/)|account/(?:$|emailaddress/)|jsi18n/) {
+        auth_request /_staff_check;
+        proxy_pass http://backend_app;
+    }
+    location ~ ^/(?:apps|api|admin|accounts|users|_allauth)(?:/|$) { return 403; }
+    location ~ ^/(?:_app/|auth/(?:login|2fa|forgot-password|reset-password|verify-email)(?:/|$)|favicon\.|robots\.txt$) {
+        proxy_pass http://frontend_app;
+    }
+    location /media/ { auth_request /_staff_check; alias /data/media/; add_header Content-Disposition "attachment"; add_header X-Content-Type-Options nosniff; }
+    location / {
+        auth_request /_session_check;
+        error_page 401 403 = @signin;
+        proxy_pass http://frontend_app;
+    }
+    location @signin { return 302 /auth/login; }
+}

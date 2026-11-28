@@ -7,7 +7,9 @@ import {
 export const ALLAUTH_BASE = "/_allauth/browser/v1";
 const API_BASE = "/api";
 
-const CSRF_COOKIE_NAMES = ["csrftoken", "__Secure-csrftoken"] as const;
+const CSRF_COOKIE_NAMES = import.meta.env.VITE_CSRF_COOKIE_NAME
+  ? [import.meta.env.VITE_CSRF_COOKIE_NAME as string]
+  : ["csrftoken", "__Secure-csrftoken"];
 
 function getCookieValue(name: string): string {
   if (typeof document === "undefined") return "";
