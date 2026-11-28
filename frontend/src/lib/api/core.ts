@@ -243,6 +243,8 @@ export function formatApiError(
       .join(" ");
   }
 
+  const status = apiErrorStatus(error);
+  if (!message && status !== null) message = `${fallback} (HTTP ${status})`;
   return [message || fallback, remediation].filter(Boolean).join(" ");
 }
 
