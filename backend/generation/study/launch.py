@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 from typing import Final
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
@@ -432,6 +433,8 @@ def _run_for(
 ) -> GenerationRun:
     manifest = cell.manifest
     kind = manifest.kind
+    if settings.EXECUTOR_SOCKET_FREE and kind != "slot_single_shot":
+        raise StudyError(400, "generation_mode_unavailable", "This deployment supports single-shot slot studies.")
     condition = row.condition
     unit = row.unit
     levels = cell.levels

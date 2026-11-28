@@ -69,6 +69,7 @@ AGENT_SANDBOX_NANO_CPUS_MAX = _env.int("AGENT_SANDBOX_NANO_CPUS_MAX", default=2_
 AGENT_MAX_CONCURRENT_RUNS = _env.int("AGENT_MAX_CONCURRENT_RUNS", default=1)
 
 # Execution: leases, heartbeats and the apps-daemon memory rule (backend/execution).
+EXECUTOR_SOCKET_FREE = _env.bool("EXECUTOR_SOCKET_FREE", default=False)
 EXECUTOR_TICK_SECONDS = _env.float("EXECUTOR_TICK_SECONDS", default=2.0)
 EXECUTOR_LEASE_SECONDS = _env.int("EXECUTOR_LEASE_SECONDS", default=90)
 EXECUTOR_HEARTBEAT_SECONDS = _env.int("EXECUTOR_HEARTBEAT_SECONDS", default=20)

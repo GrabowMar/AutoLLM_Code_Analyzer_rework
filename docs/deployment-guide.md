@@ -1,6 +1,6 @@
 # Deployment guide
 
-Two ways to put LLM Lab on a server: the deploy script that runs the local stack behind an existing reverse proxy, or the production compose stack with Traefik.
+Choose the local development stack, the full production stack with Traefik, or the [single-shot VM deployment](#single-shot-vm-deployment) behind an existing HTTPS gateway.
 
 ## Choosing a path
 
@@ -90,6 +90,37 @@ Run `migrate` again after every deploy that adds migrations.
 | `traefik` | Ports 80 (redirect), 443, 5555 (Flower); routes `/api/`, `/_allauth/`, `/static/` and the `DJANGO_ADMIN_URL` path to django, `/media/` to nginx, the rest to the frontend |
 | `nginx` | Serves Django media read-only |
 | `frontend` | Built SvelteKit (adapter-node) |
+
+## Single-shot VM deployment
+
+Use `docker-compose.vm.yml` for a private instance that runs single-shot slot studies through OpenRouter or direct provider APIs. It includes the production frontend, Django, PostgreSQL, Redis, the executor with direct provider connections, and a Celery worker for catalog enrichment and notifications. Generated-app execution, agent sandboxes, invite creation and the external MCP transport are disabled in this deployment. The full production stack supports those features.
+
+From a fresh clone, create a private `.env` with your public hostname and independently generated secrets. Keep this file for subsequent deployments.
+
+```bash
+(umask 077; set -C; {
+  echo DJANGO_DOMAIN=analyzer.example.com
+  echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)"
+  echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)"
+} > .env)
+docker compose -f docker-compose.vm.yml up -d --build
+docker compose -f docker-compose.vm.yml exec django python manage.py createsuperuser
+```
+
+For an installation without email delivery, confirm the administrator address you just provisioned from the VM console. The command prompts for the address and only matches a superuser.
+
+```bash
+docker compose -f docker-compose.vm.yml exec django python manage.py shell -c '
+from allauth.account.models import EmailAddress
+from django.contrib.auth import get_user_model
+user = get_user_model().objects.get(email=input("Administrator email: ").strip(), is_superuser=True)
+EmailAddress.objects.update_or_create(user=user, email=user.email, defaults={"verified": True, "primary": True})
+'
+```
+
+Point your HTTPS gateway at `127.0.0.1:8080` and preserve the public Host header. If the gateway is on another machine, set `VM_BIND_ADDRESS` to the VM's private address and restrict that port to the gateway. Set `VM_PORT` to change the port. The gateway terminates TLS. The VM proxy handles routing for the site, including `/users/settings` and the settings APIs.
+
+Migrations run before the application services start. Sign in with the administrator account you created and add your own keys under Settings → Connections. Model sync uses the signed-in user's OpenRouter key. Allow outbound DNS and HTTPS from the backend, executor and worker to the model hosts and providers you use, including download redirects. Run the same Compose command after pulling an update. Compose keeps the database, media and Redis in project volumes.
 
 ## Sample-app routing
 
