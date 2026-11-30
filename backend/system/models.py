@@ -74,3 +74,42 @@ class FootprintSettings(models.Model):
         """The singleton row; created on demand so flushed test databases still work."""
         obj, _created = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class RegistrationSettings(models.Model):
+    """Singleton (pk=1): who may create an account. Read by ``backend.system.services.registration``."""
+
+    registration_open = models.BooleanField(
+        _("registration open"),
+        null=True,
+        blank=True,
+        default=None,
+        help_text="Empty = follow DJANGO_ACCOUNT_ALLOW_REGISTRATION from the environment",
+    )
+    allowed_emails = models.TextField(
+        _("allowed emails"),
+        blank=True,
+        default="",
+        help_text="One per line: a full address (ana@uni.edu) or a whole domain (@uni.edu). Empty = any address",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = _("registration settings")
+        verbose_name_plural = _("registration settings")
+
+    def __str__(self) -> str:
+        return "Registration settings"
+
+    def clean(self) -> None:
+        # Normalise (lowercase, one per line) and reject anything that is not an address or @domain.
+        from backend.system.services.registration import parse_allowed_emails  # noqa: PLC0415 - avoid an import cycle
+
+        self.allowed_emails = "\n".join(parse_allowed_emails(self.allowed_emails))

@@ -11,6 +11,7 @@ from ninja.errors import HttpError
 
 from backend.system import services
 from backend.system.services import footprint
+from backend.system.services import registration
 
 router = Router(tags=["system"])
 
@@ -168,6 +169,32 @@ def footprint_stop_idle(request, idle_minutes: int = 60) -> Any:
 def footprint_apply_mem_limit(request) -> Any:
     _assert_staff(request)
     return footprint.apply_mem_limit()
+
+
+# ---------------------------------------------------------------------------
+# Registration (who may create an account)
+# ---------------------------------------------------------------------------
+
+
+class RegistrationSettingsIn(Schema):
+    # Explicit null = follow DJANGO_ACCOUNT_ALLOW_REGISTRATION again.
+    registration_open: bool | None = None
+    allowed_emails: list[str] | str | None = None
+
+
+@router.get("/registration", response=dict)
+def registration_get(request) -> Any:
+    _assert_staff(request)
+    return registration.settings_dict()
+
+
+@router.patch("/registration", response=dict)
+def registration_update(request, payload: RegistrationSettingsIn) -> Any:
+    _assert_staff(request)
+    try:
+        return registration.update_settings(payload.dict(exclude_unset=True), request.auth)
+    except ValidationError as exc:
+        raise HttpError(422, "; ".join(" ".join(v) for v in exc.message_dict.values())) from exc
 
 
 @router.post("/footprint/prune", response=dict)

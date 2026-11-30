@@ -108,7 +108,7 @@ All routes are session-only with CSRF. Errors are `{"detail", "code", "errors": 
 
 ### Sign-up when registration is closed
 
-With `DJANGO_ACCOUNT_ALLOW_REGISTRATION=False`, an invite link lets its holder create an account only if **an administrator created the link**, and for at most `max_uses` accounts per link. Links from other users still work for people who already have an account.
+While registration is closed or limited to an email allow-list (System → Registration, or `DJANGO_ACCOUNT_ALLOW_REGISTRATION=False`), an invite link lets its holder create an account only if **an administrator created the link**, and for at most `max_uses` accounts per link. Links from other users still work for people who already have an account.
 
 The preview stores a flag in the visitor's own session; `AccountAdapter.is_open_for_signup` checks it and locks the invite row for the sign-up. Registering does not join: the new user still confirms on the join page after logging in.
 

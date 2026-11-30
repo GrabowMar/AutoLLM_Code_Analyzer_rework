@@ -17,13 +17,31 @@ if typing.TYPE_CHECKING:
 
 class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request: HttpRequest) -> bool:
-        if getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True):
+        from backend.system.services import registration
+
+        if registration.registration_open():
             return True
         # Registration is closed: an administrator's co-author invite link, previewed in
         # this visitor's session, still lets its holder register (backend.coauthors).
         from backend.coauthors.services import signup_allowed_by_invite
 
         return signup_allowed_by_invite(request)
+
+    def clean_email(self, email: str) -> str:
+        """Enforce the staff allow-list on sign-up and on adding an address (System → Registration)."""
+        from django import forms
+
+        from backend.coauthors.services import signup_allowed_by_invite
+        from backend.system.services import registration
+
+        email = super().clean_email(email)
+        if registration.email_allowed(email):
+            return email
+        # An administrator's invite link lets its holder register with any address.
+        request = getattr(self, "request", None)
+        if request is not None and signup_allowed_by_invite(request):
+            return email
+        raise forms.ValidationError("This email address can't be used to register here. Ask an administrator.")
 
     def login(self, request: HttpRequest, user: AbstractBaseUser) -> None:
         super().login(request, user)
@@ -48,7 +66,9 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         request: HttpRequest,
         sociallogin: SocialLogin,
     ) -> bool:
-        return getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True)
+        from backend.system.services import registration
+
+        return registration.registration_open() and registration.email_allowed(getattr(sociallogin.user, "email", ""))
 
     def populate_user(
         self,

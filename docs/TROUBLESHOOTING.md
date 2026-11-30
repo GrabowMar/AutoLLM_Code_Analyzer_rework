@@ -22,7 +22,7 @@ For Postal, run `just postal-verify` and `just postal-status`. Publish the recor
 
 ### Sign up returns HTTP 403
 
-Check `DJANGO_ACCOUNT_ALLOW_REGISTRATION` in `.envs/.local/.django` (or `.envs/.production/.django`). `False` closes self-registration; set it to `True` to allow new accounts. Recreate the Django service after changing env files (`docker compose -f docker-compose.local.yml up -d --no-deps --force-recreate django`); a restart alone keeps the old environment. A CSRF rejection is a separate cause, covered below.
+Check **System → Registration** first: a saved switch there overrides the environment, and its email allow-list refuses unlisted addresses. Otherwise check `DJANGO_ACCOUNT_ALLOW_REGISTRATION` in `.envs/.local/.django` (or `.envs/.production/.django`). `False` closes self-registration; set it to `True` to allow new accounts. Recreate the Django service after changing env files (`docker compose -f docker-compose.local.yml up -d --no-deps --force-recreate django`); a restart alone keeps the old environment. A CSRF rejection is a separate cause, covered below.
 
 ### 403, CSRF or CORS errors from a non-localhost address
 

@@ -390,8 +390,13 @@ def revoke_invite(owner: Any, invite_id: int) -> None:
 
 
 def registration_open() -> bool:
-    """The instance-wide sign-up switch."""
-    return bool(getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True))
+    """Whether anyone may sign up without a link: the switch is on and no email allow-list is set.
+
+    With an allow-list, an administrator's link still lets its holder register with any address.
+    """
+    from backend.system.services import registration  # noqa: PLC0415 - system imports users models
+
+    return registration.unrestricted()
 
 
 def _drop_signup_flag(request: HttpRequest) -> None:

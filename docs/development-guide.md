@@ -59,7 +59,7 @@ Other settings read from the environment, with their defaults (`config/settings/
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ACCOUNT_EMAIL_VERIFICATION` | `mandatory` | Require the confirmation link before login; local development can opt into `optional` |
-| `DJANGO_ACCOUNT_ALLOW_REGISTRATION` | `True` | Allow self sign-up |
+| `DJANGO_ACCOUNT_ALLOW_REGISTRATION` | `True` | Allow self sign-up; default until staff save a choice under System → Registration |
 | `GENERATION_SEED_ON_MIGRATE` | `False` | Seed the generation library after every `migrate` (otherwise `just manage seed_library`) |
 | `AGENT_MAX_CONCURRENT_RUNS` | `1` | Initial executor sandbox slots (editable at runtime by staff; never frozen into a run) |
 | `AGENT_SANDBOX_MEM_LIMIT_MAX`, `AGENT_SANDBOX_NANO_CPUS_MAX` | `3g`, `2000000000` | Machine caps on what any budget preset may give one sandbox. Per-run budgets (requests, tokens, wall clock, USD, network policy, sampling policy) come from the study's budget preset ([Budget](/docs/BUDGET)), not from settings |

@@ -14,6 +14,7 @@ import LoadingState from '$lib/components/LoadingState.svelte';
 import EmptyState from '$lib/components/EmptyState.svelte';
 import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 import AppsFootprint from '$lib/components/system/AppsFootprint.svelte';
+import RegistrationSettings from '$lib/components/system/RegistrationSettings.svelte';
 import { formatBytes, formatSpan } from '$lib/components/system/format';
 import { tableFrame } from '$lib/components/table';
 import { containerTones, type Tone } from '$lib/constants/colors';
@@ -32,6 +33,7 @@ const TABS = [
 { value: 'footprint', label: 'Apps & footprint' },
 { value: 'health', label: 'Health' },
 { value: 'maintenance', label: 'Maintenance' },
+{ value: 'registration', label: 'Registration' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 const DEFAULT_TAB: Tab = 'footprint';
@@ -210,6 +212,10 @@ nav={isStaff ? nav : undefined}
 {:else}
 <Tabs.Content value="footprint" class="pt-0">
 {#if tab === 'footprint'}<AppsFootprint />{/if}
+</Tabs.Content>
+
+<Tabs.Content value="registration" class="pt-0">
+{#if tab === 'registration'}<RegistrationSettings />{/if}
 </Tabs.Content>
 
 <Tabs.Content value="health" class="space-y-4 pt-0">

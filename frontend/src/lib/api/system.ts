@@ -214,6 +214,34 @@ export async function updateFootprintSettings(
   return res.json();
 }
 
+export interface RegistrationSettings {
+  /** Effective switch: the staff choice, or the environment default while none is saved. */
+  registration_open: boolean;
+  /** The saved staff choice; null = follow DJANGO_ACCOUNT_ALLOW_REGISTRATION. */
+  registration_open_setting: boolean | null;
+  environment_default: boolean;
+  /** Full addresses or "@domain" entries; empty = any address. */
+  allowed_emails: string[];
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+export async function getRegistrationSettings(): Promise<RegistrationSettings> {
+  const res = await apiFetch("/system/registration");
+  return res.json();
+}
+
+export async function updateRegistrationSettings(changes: {
+  registration_open?: boolean | null;
+  allowed_emails?: string[] | string;
+}): Promise<RegistrationSettings> {
+  const res = await apiFetch("/system/registration", {
+    method: "PATCH",
+    body: JSON.stringify(changes),
+  });
+  return res.json();
+}
+
 export async function stopAllApps(): Promise<{
   stopping: number;
   skipped: number;
