@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import DatabaseError
 
 from backend.system.models import RegistrationSettings
 
@@ -65,7 +66,7 @@ def _policy() -> tuple[bool | None, tuple[str, ...]]:
         return cached
     try:
         row = RegistrationSettings.objects.filter(pk=1).first()
-    except Exception:  # fall back to the environment if the table is unavailable
+    except DatabaseError:  # table not migrated yet: fall back to the environment
         logger.warning("Registration settings unavailable; using DJANGO_ACCOUNT_ALLOW_REGISTRATION", exc_info=True)
         return None, ()
     policy = (row.registration_open if row else None, tuple(_entries(row)))
