@@ -204,7 +204,7 @@ services:
   # public registries, note depcache_unavailable). Nothing can be published to any of them, and their
   # volumes are never mounted into an agent container.
   depcache-npm:
-    image: docker.io/verdaccio/verdaccio:7.1.0@sha256:c1b1b86154b43a4e1861bc7a4496d4977aa43c8bdb5db49b68445f8a9273729f
+    image: docker.io/verdaccio/verdaccio:7.1.2@sha256:4addf64c2fd5f86e963444e8a482d7cd20cd2243e01470d548bdb23d0cd609de
     profiles: [depcache]
     restart: unless-stopped
     volumes:
@@ -265,7 +265,7 @@ services:
     oom_score_adj: 500
 
   depcache-maven:
-    image: docker.io/dzikoysk/reposilite:3.6.7@sha256:eee5c8fe3b72254c464a4cf04a0d54ae7aa6c759493ffe252d085f30ee45c5c8
+    image: docker.io/dzikoysk/reposilite:3.6.8@sha256:89c331f3b0655fe8cb2825f524e433cb8f772f7683fc6f3c2ab32dcd90bcebd0
     profiles: [depcache]
     restart: unless-stopped
     environment:
