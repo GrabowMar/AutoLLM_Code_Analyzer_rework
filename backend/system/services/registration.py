@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 
@@ -21,6 +22,8 @@ from backend.system.models import RegistrationSettings
 logger = logging.getLogger(__name__)
 
 MAX_ENTRIES = 1000
+CACHE_KEY = "system:registration-policy:v1"
+CACHE_TTL_S = 30
 _SPLIT = re.compile(r"[\s,;]+")
 _DOMAIN = re.compile(r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
@@ -49,39 +52,45 @@ def parse_allowed_emails(raw: str) -> list[str]:
     return entries
 
 
-def _row() -> RegistrationSettings | None:
-    # Read-only on purpose: allauth asks on every signed-out session poll.
-    try:
-        return RegistrationSettings.objects.filter(pk=1).first()
-    except Exception:  # noqa: BLE001 - fall back to the environment if the table is unavailable
-        logger.warning("Registration settings unavailable; using DJANGO_ACCOUNT_ALLOW_REGISTRATION", exc_info=True)
-        return None
-
-
-def _is_open(row: RegistrationSettings | None) -> bool:
-    if row is None or row.registration_open is None:
-        return bool(getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True))
-    return row.registration_open
-
-
 def _entries(row: RegistrationSettings | None) -> list[str]:
     return [e for e in (row.allowed_emails.split("\n") if row else []) if e]
 
 
+def _policy() -> tuple[bool | None, tuple[str, ...]]:
+    """(saved switch or None, allow-list), cached: allauth asks on every signed-out session poll,
+    so a warm check must not touch the database. ``update_settings`` drops the cache; the TTL
+    bounds staleness in processes with their own local-memory cache."""
+    cached = cache.get(CACHE_KEY)
+    if cached is not None:
+        return cached
+    try:
+        row = RegistrationSettings.objects.filter(pk=1).first()
+    except Exception:  # fall back to the environment if the table is unavailable
+        logger.warning("Registration settings unavailable; using DJANGO_ACCOUNT_ALLOW_REGISTRATION", exc_info=True)
+        return None, ()
+    policy = (row.registration_open if row else None, tuple(_entries(row)))
+    cache.set(CACHE_KEY, policy, CACHE_TTL_S)
+    return policy
+
+
+def _environment_default() -> bool:
+    return bool(getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True))
+
+
 def registration_open() -> bool:
-    """The sign-up switch (allow-list aside)."""
-    return _is_open(_row())
+    """The sign-up switch (allow-list aside): the staff choice, else the environment default."""
+    saved = _policy()[0]
+    return _environment_default() if saved is None else saved
 
 
 def unrestricted() -> bool:
     """Open to any address: the switch is on and the allow-list is empty."""
-    row = _row()
-    return _is_open(row) and not _entries(row)
+    return registration_open() and not _policy()[1]
 
 
 def email_allowed(email: str) -> bool:
     """Whether *email* passes the allow-list (always True while it is empty)."""
-    entries = _entries(_row())
+    entries = _policy()[1]
     if not entries:
         return True
     address = (email or "").strip().lower()
@@ -90,11 +99,13 @@ def email_allowed(email: str) -> bool:
 
 
 def settings_dict(row: RegistrationSettings | None = None) -> dict[str, Any]:
-    row = row if row is not None else _row()
+    if row is None:
+        row = RegistrationSettings.objects.select_related("updated_by").filter(pk=1).first()
+    saved = row.registration_open if row else None
     return {
-        "registration_open": registration_open() if row is None else _is_open(row),
-        "registration_open_setting": None if row is None else row.registration_open,
-        "environment_default": bool(getattr(settings, "ACCOUNT_ALLOW_REGISTRATION", True)),
+        "registration_open": _environment_default() if saved is None else saved,
+        "registration_open_setting": saved,
+        "environment_default": _environment_default(),
         "allowed_emails": _entries(row),
         "updated_at": row.updated_at.isoformat() if row and row.updated_at else None,
         "updated_by": getattr(row.updated_by, "email", None) if row else None,
@@ -112,4 +123,5 @@ def update_settings(changes: dict[str, Any], user=None) -> dict[str, Any]:
     row.updated_by = user if getattr(user, "pk", None) else None
     row.full_clean()
     row.save()
+    cache.delete(CACHE_KEY)
     return settings_dict(row)

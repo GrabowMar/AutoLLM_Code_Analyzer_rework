@@ -6,7 +6,9 @@ import json
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 
 from backend.system.models import RegistrationSettings
 from backend.system.services import registration
@@ -70,6 +72,18 @@ def test_unrestricted_needs_open_switch_and_empty_list():
     assert not registration.unrestricted()
     _set(allowed_emails="", registration_open=False)
     assert not registration.unrestricted()
+
+
+def test_a_warm_check_makes_no_query_and_a_save_applies_at_once():
+    _set(allowed_emails="@lab.org")
+    registration.email_allowed("x@lab.org")  # warm the cache
+    with CaptureQueriesContext(connection) as context:
+        assert registration.registration_open() in (True, False)
+        assert registration.email_allowed("x@lab.org")
+    assert context.captured_queries == []  # allauth asks on every signed-out poll
+
+    _set(allowed_emails="@other.org")
+    assert not registration.email_allowed("x@lab.org")
 
 
 # --- real sign-ups through allauth headless --------------------------------
@@ -165,7 +179,8 @@ def test_api_reads_and_updates_the_policy(settings):
     assert data["updated_by"] == staff.email
 
     # Explicit null hands the switch back to the environment; the list is untouched.
-    data = c.patch("/api/system/registration", json.dumps({"registration_open": None}), content_type="application/json").json()
+    body = json.dumps({"registration_open": None})
+    data = c.patch("/api/system/registration", body, content_type="application/json").json()
     assert data["registration_open"] is True
     assert data["registration_open_setting"] is None
     assert data["allowed_emails"] == ["@lab.org", "ana@uni.edu"]

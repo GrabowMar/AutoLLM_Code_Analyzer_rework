@@ -41,7 +41,8 @@ class AccountAdapter(DefaultAccountAdapter):
         request = getattr(self, "request", None)
         if request is not None and signup_allowed_by_invite(request):
             return email
-        raise forms.ValidationError("This email address can't be used to register here. Ask an administrator.")
+        msg = "This email address can't be used to register here. Ask an administrator."
+        raise forms.ValidationError(msg)
 
     def login(self, request: HttpRequest, user: AbstractBaseUser) -> None:
         super().login(request, user)

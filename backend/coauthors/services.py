@@ -31,7 +31,6 @@ import unicodedata
 from typing import TYPE_CHECKING
 from typing import Any
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError
 from django.db import transaction
@@ -394,7 +393,7 @@ def registration_open() -> bool:
 
     With an allow-list, an administrator's link still lets its holder register with any address.
     """
-    from backend.system.services import registration  # noqa: PLC0415 - system imports users models
+    from backend.system.services import registration
 
     return registration.unrestricted()
 

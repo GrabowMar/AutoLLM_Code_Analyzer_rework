@@ -110,6 +110,6 @@ class RegistrationSettings(models.Model):
 
     def clean(self) -> None:
         # Normalise (lowercase, one per line) and reject anything that is not an address or @domain.
-        from backend.system.services.registration import parse_allowed_emails  # noqa: PLC0415 - avoid an import cycle
+        from backend.system.services.registration import parse_allowed_emails  # local import: avoids a cycle
 
         self.allowed_emails = "\n".join(parse_allowed_emails(self.allowed_emails))
