@@ -32,6 +32,8 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODEL = "anthropic/claude-opus-5.5"
 # Upper bound for a local-model call made inside a web request (tool "test").
 INLINE_LOCAL_TIMEOUT_S = 180
+# Reasoning effort for Claude API (api_flavor="anthropic") endpoints; other endpoints never get it.
+DEFAULT_EFFORT = "medium"
 
 _SYSTEM_PROMPT = (
     "You are a meticulous senior code reviewer. Analyze the provided code for "
@@ -60,6 +62,7 @@ def run(  # noqa: PLR0911 - one early return per way a review can fail
 
     code_blob, omitted = _format_code(code)
     max_tokens = int(config.get("max_tokens") or tool.default_config.get("max_tokens") or 4000)
+    effort = config.get("effort") or tool.default_config.get("effort") or DEFAULT_EFFORT
     messages = [
         {"role": "system", "content": _SYSTEM_PROMPT},
         {"role": "user", "content": code_blob},
@@ -81,7 +84,7 @@ def run(  # noqa: PLR0911 - one early return per way a review can fail
         return AnalyzerOutput(error="AI review not run: no reviewable source files")
 
     try:
-        response = _chat(access, messages, max_tokens)
+        response = _chat(access, messages, max_tokens, effort)
     except OpenRouterError as exc:
         logger.warning("AI review failed: %s", exc)
         return AnalyzerOutput(error=str(exc))
@@ -202,7 +205,7 @@ def _resolve(model_id: str, user: User | None):
     )
 
 
-def _chat(access, messages: list[dict[str, Any]], max_tokens: int) -> dict[str, Any]:
+def _chat(access, messages: list[dict[str, Any]], max_tokens: int, effort: str = "") -> dict[str, Any]:
     """One review call; local models queue behind study calls (``analysis`` claims last).
 
     A local call is a queued ``LLMRequest`` that a relay or pump can only
@@ -216,6 +219,9 @@ def _chat(access, messages: list[dict[str, Any]], max_tokens: int) -> dict[str, 
     from backend.inference.chat import chat
 
     params = {"temperature": 0.2, "max_tokens": max_tokens}
+    if effort and access.api_flavor == "anthropic":
+        # Unset, the native Messages API uses high effort and Haiku spends the whole budget thinking.
+        params["reasoning_effort"] = effort
     if access.is_openrouter or not connection.in_atomic_block:
         return chat(access, messages=messages, params=params, seed=None, source="analysis").response
 
@@ -247,7 +253,7 @@ def _chat(access, messages: list[dict[str, Any]], max_tokens: int) -> dict[str, 
 
 
 # Prompt budget for the code bundle (characters).
-MAX_CODE_CHARS = 60000
+MAX_CODE_CHARS = 200000  # fits the largest study app (~164K chars) whole
 # Generated, not written by the model: hashes and resolved versions only.
 _LOCKFILES = frozenset({"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "pipfile.lock"})
 

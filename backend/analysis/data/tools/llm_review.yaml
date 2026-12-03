@@ -33,6 +33,12 @@ config_schema:
     default: 8000
     min: 500
     max: 16000
+  - name: effort
+    type: string
+    label: Effort
+    description: Reasoning effort (low, medium, high, max) sent to Claude API endpoints; ignored elsewhere.
+    default: medium
+    placeholder: medium
 default_config:
   model: anthropic/claude-opus-5.5
   max_tokens: 8000
