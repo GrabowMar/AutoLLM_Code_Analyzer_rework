@@ -57,6 +57,7 @@ from backend.integrations.models import WebhookSubscription
 from backend.integrations.services import webhooks
 from backend.runtime.models import ContainerInstance
 from backend.runtime.tests.factories import ContainerInstanceFactory
+from backend.system.services import registration
 from backend.tokens.models import ApiToken
 from backend.tokens.services import generate_token
 from backend.users.adapters import AccountAdapter
@@ -1334,6 +1335,7 @@ def test_s28_open_registration_is_the_unchanged_path(settings, rf):
     request = rf.post(f"{ALLAUTH}/auth/signup")
     request.session = SessionStore()
     request.session[services.SIGNUP_SESSION_KEY] = 12345
+    registration.registration_open()  # the staff policy is read once, then served from the cache
     with CaptureQueriesContext(connection) as context:
         assert AccountAdapter().is_open_for_signup(request) is True
     assert context.captured_queries == []
@@ -1350,6 +1352,7 @@ def _signup_request(rf, method, invite_pk=None):
 def test_s29_the_sign_up_check_locks_the_invite_on_post_only(closed, rf):
     _raw, invite = make_invite(UserFactory(is_staff=True))
     adapter = AccountAdapter()
+    registration.registration_open()  # the staff policy is read once, then served from the cache
 
     with CaptureQueriesContext(connection) as context:
         assert adapter.is_open_for_signup(_signup_request(rf, "post")) is False

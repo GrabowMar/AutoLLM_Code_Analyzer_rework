@@ -43,7 +43,7 @@ Steps: check `git`, `python3`, `curl` and Docker Compose (falls back to `sudo do
 It writes `DJANGO_DOMAIN`, `FRONTEND_PUBLIC_ORIGIN=https://<DOMAIN>`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` into `.envs/.local/.django` and makes both env files mode 600. For the proxy it first looks for a Caddy container with a bind-mounted `/etc/caddy/Caddyfile`, appends `<DOMAIN> { reverse_proxy <host>:8000 }` and reloads Caddy; otherwise it writes `/etc/nginx/sites-available/autollm` (HTTP only; add TLS with certbot).
 
 > [!WARNING]
-> An update runs `git reset --hard origin/<BRANCH>` in `DEPLOY_DIR`, discarding local changes there. The local compose file publishes 8000, 8001, 8025 and 5555 on all interfaces, and Docker-published ports bypass host firewalls such as ufw; bind them to `127.0.0.1` with a compose override (`ports: !override`, as `.devcontainer/docker-compose.host.yml` does). Registration is open by default: set `DJANGO_ACCOUNT_ALLOW_REGISTRATION=False` once your accounts exist.
+> An update runs `git reset --hard origin/<BRANCH>` in `DEPLOY_DIR`, discarding local changes there. The local compose file publishes 8000, 8001, 8025 and 5555 on all interfaces, and Docker-published ports bypass host firewalls such as ufw; bind them to `127.0.0.1` with a compose override (`ports: !override`, as `.devcontainer/docker-compose.host.yml` does). Registration is open by default: once your accounts exist, close it or limit it to listed addresses and domains under **System → Registration** (staff only), or set `DJANGO_ACCOUNT_ALLOW_REGISTRATION=False`.
 
 The first sign-up on the empty database becomes the admin (see [Quickstart](/docs/QUICKSTART)); `createsuperuser` also works.
 
