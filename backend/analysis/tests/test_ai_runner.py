@@ -165,3 +165,11 @@ def test_model_severity_label_is_kept_verbatim():
     assert rated.tool_specific_data == {"tool_confidence": "High"}
     # A finding the model did not rate shows no severity of its own.
     assert (unrated.severity, unrated.tool_severity, unrated.tool_specific_data) == ("info", "", {})
+
+
+@pytest.mark.parametrize(("flavor", "expected"), [("anthropic", "medium"), ("openai", None)])
+def test_effort_is_sent_only_to_claude_api_endpoints(flavor, expected):
+    access = mock.Mock(api_flavor=flavor, is_openrouter=False)
+    with mock.patch("backend.inference.chat.chat") as chat:
+        ai_runner._chat(access, [], 1000, "medium")
+    assert chat.call_args.kwargs["params"].get("reasoning_effort") == expected
