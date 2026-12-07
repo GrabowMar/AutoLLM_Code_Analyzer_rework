@@ -25,7 +25,7 @@ x-backend: &backend
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_USER: analyzer
       POSTGRES_DB: analyzer
